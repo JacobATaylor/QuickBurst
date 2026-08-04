@@ -221,7 +221,11 @@ class FastPrior:
                                       self.lin_exp_par_ids, self.lin_exp_lows, self.lin_exp_highs,\
                                       self.normal_par_ids, self.normal_mus, self.normal_sigs,\
                                       self.dm_par_ids, self.dm_dists, self.dm_errs,\
-                                      self.px_par_ids, self.px_mus, self.px_errs)
+                                      self.px_par_ids, self.px_mus, self.px_errs,\
+                                      self.glitch_uf_par_ids, self.glitch_uf_lows, self.glitch_uf_highs,\
+                                      self.glitch_le_par_ids, self.glitch_le_lows, self.glitch_le_highs,\
+                                      self.wave_uf_par_ids, self.wave_uf_lows, self.wave_uf_highs,\
+                                      self.wave_le_par_ids, self.wave_le_lows, self.wave_le_highs)
 
 
 
@@ -230,13 +234,25 @@ def get_sample_helper_full(n_par,uniform_par_ids, uniform_lows, uniform_highs,
                            lin_exp_par_ids, lin_exp_lows, lin_exp_highs,
                            normal_par_ids, normal_mus, normal_sigs,
                            dm_par_ids, dm_dists, dm_errs,
-                           px_par_ids, px_mus, px_errs):
+                           px_par_ids, px_mus, px_errs,
+                           glitch_uf_par_ids, glitch_uf_lows, glitch_uf_highs,
+                           glitch_le_par_ids, glitch_le_lows, glitch_le_highs,
+                           wave_uf_par_ids, wave_uf_lows, wave_uf_highs,
+                           wave_le_par_ids, wave_le_lows, wave_le_highs):
     """jittable helper for prior draws"""
     res = np.zeros(n_par)
     for itrp,idx in enumerate(uniform_par_ids):
         res[idx] = np.random.uniform(uniform_lows[itrp], uniform_highs[itrp])
     for itrp,idx in enumerate(lin_exp_par_ids):
         res[idx] = np.log10(np.random.uniform(10**lin_exp_lows[itrp], 10**lin_exp_highs[itrp]))
+    for itrp,idx in enumerate(glitch_uf_par_ids):
+        res[idx] = np.random.uniform(glitch_uf_lows[itrp], glitch_uf_highs[itrp])
+    for itrp,idx in enumerate(glitch_le_par_ids):
+        res[idx] = np.log10(np.random.uniform(10**glitch_le_lows[itrp], 10**glitch_le_highs[itrp]))
+    for itrp,idx in enumerate(wave_uf_par_ids):
+        res[idx] = np.random.uniform(wave_uf_lows[itrp], wave_uf_highs[itrp])
+    for itrp,idx in enumerate(wave_le_par_ids):
+        res[idx] = np.log10(np.random.uniform(10**wave_le_lows[itrp], 10**wave_le_highs[itrp]))
     for itrp,idx in enumerate(normal_par_ids):
         res[idx] = np.random.normal(normal_mus[itrp], normal_sigs[itrp])
     for itrp,idx in enumerate(dm_par_ids):
@@ -265,7 +281,11 @@ def get_sample_helper(idx, uniform_par_ids, uniform_lows, uniform_highs,
                            lin_exp_par_ids, lin_exp_lows, lin_exp_highs,
                            normal_par_ids, normal_mus, normal_sigs,
                            dm_par_ids, dm_dists, dm_errs,
-                           px_par_ids, px_mus, px_errs):
+                           px_par_ids, px_mus, px_errs,
+                           glitch_uf_par_ids, glitch_uf_lows, glitch_uf_highs,
+                           glitch_le_par_ids, glitch_le_lows, glitch_le_highs,
+                           wave_uf_par_ids, wave_uf_lows, wave_uf_highs,
+                           wave_le_par_ids, wave_le_lows, wave_le_highs):
     """jittable helper for prior draws"""
     if idx in uniform_par_ids:
         iii = np.argmax(uniform_par_ids==idx)
@@ -273,6 +293,18 @@ def get_sample_helper(idx, uniform_par_ids, uniform_lows, uniform_highs,
     elif idx in lin_exp_par_ids:
         iii = np.argmax(lin_exp_par_ids==idx)
         return np.log10(np.random.uniform(10**lin_exp_lows[iii], 10**lin_exp_highs[iii]))
+    elif idx in glitch_uf_par_ids:
+        iii = np.argmax(glitch_uf_par_ids==idx)
+        return np.random.uniform(glitch_uf_lows[iii], glitch_uf_highs[iii])
+    elif idx in glitch_le_par_ids:
+        iii = np.argmax(glitch_le_par_ids==idx)
+        return np.log10(np.random.uniform(10**glitch_le_lows[iii], 10**glitch_le_highs[iii]))
+    elif idx in wave_uf_par_ids:
+        iii = np.argmax(wave_uf_par_ids==idx)
+        return np.random.uniform(wave_uf_lows[iii], wave_uf_highs[iii])
+    elif idx in wave_le_par_ids:
+        iii = np.argmax(wave_le_par_ids==idx)
+        return np.log10(np.random.uniform(10**wave_le_lows[iii], 10**wave_le_highs[iii]))
     elif idx in normal_par_ids:
         iii = np.argmax(normal_par_ids==idx)
         return np.random.normal(normal_mus[iii], normal_sigs[iii])
@@ -947,7 +979,11 @@ def get_sample_full(n_par,FPI):
                                               FPI.lin_exp_par_ids, FPI.lin_exp_lows, FPI.lin_exp_highs,\
                                               FPI.normal_par_ids, FPI.normal_mus, FPI.normal_sigs,\
                                               FPI.dm_par_ids, FPI.dm_dists, FPI.dm_errs,\
-                                              FPI.px_par_ids, FPI.px_mus, FPI.px_errs)
+                                              FPI.px_par_ids, FPI.px_mus, FPI.px_errs,\
+                                              FPI.glitch_uf_par_ids, FPI.glitch_uf_lows, FPI.glitch_uf_highs,\
+                                              FPI.glitch_le_par_ids, FPI.glitch_le_lows, FPI.glitch_le_highs,\
+                                              FPI.wave_uf_par_ids, FPI.wave_uf_lows, FPI.wave_uf_highs,\
+                                              FPI.wave_le_par_ids, FPI.wave_le_lows, FPI.wave_le_highs)
     return new_point
 
 
