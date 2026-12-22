@@ -4190,14 +4190,18 @@ def tau_scan_norm(tau_scan, TAU_list, F0_list, T0_list,
     grid_t0_max = min(T0_list[k][-1] for k in range(len(tau_scan)))/yr
     outside = []
     
-    if log_f0_min < grid_log_f0_min or log_f0_max > grid_log_f0_max:
-        outside.append("f0 prior [{:.3e}, {:.3e}] Hz vs grid [{:.3e}, {:.3e}] Hz".format(
+    #Float precision error tolerance
+    eps_f0  = 1e-6*(grid_log_f0_max - grid_log_f0_min)
+    eps_t0  = 1e-6*(grid_t0_max - grid_t0_min)
+    eps_tau = 1e-6*(TAU_list[-1] - TAU_list[0])
+    if log_f0_min < grid_log_f0_min - eps_f0 or log_f0_max > grid_log_f0_max + eps_f0:
+        outside.append("f0 prior [{:.9e}, {:.9e}] Hz vs grid [{:.9e}, {:.9e}] Hz".format(
             10**log_f0_min, 10**log_f0_max, 10**grid_log_f0_min, 10**grid_log_f0_max))
-    if t0_min < grid_t0_min or t0_max > grid_t0_max:
-        outside.append("t0 prior [{:.4f}, {:.4f}] yr vs grid [{:.4f}, {:.4f}] yr".format(
+    if t0_min < grid_t0_min - eps_t0 or t0_max > grid_t0_max + eps_t0:
+        outside.append("t0 prior [{:.9f}, {:.9f}] yr vs grid [{:.9f}, {:.9f}] yr".format(
             t0_min, t0_max, grid_t0_min, grid_t0_max))
-    if tau_min < TAU_list[0] or tau_max > TAU_list[-1]:
-        outside.append("tau prior [{:.3f}, {:.3f}] yr vs grid [{:.3f}, {:.3f}] yr".format(
+    if tau_min < TAU_list[0] - eps_tau or tau_max > TAU_list[-1] + eps_tau:
+        outside.append("tau prior [{:.9f}, {:.9f}] yr vs grid [{:.9f}, {:.9f}] yr".format(
             tau_min, tau_max, TAU_list[0], TAU_list[-1]))
     if outside:
         msg = ("{}: the MCMC prior extends beyond the tau-scan grid. Either regenerate the tau scan grid with these prior ranges, \
