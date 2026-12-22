@@ -655,16 +655,20 @@ def run_qb(N_slow, T_max, n_chain, chain_params,
         print("f0_max: ", F0_list[0][-1], 10**log_f0_max)
         print("#"*70)
 
-        #normalization
-        norm = 0.0
-        for idx, TTT in enumerate(tau_scan):
-            for kk in range(TTT.shape[0]):
-                for ll in range(TTT.shape[1]):
-                    df = np.log10(F0_list[idx][kk+1]/F0_list[idx][kk])
-                    dt = (T0_list[idx][ll+1]-T0_list[idx][ll])/3600/24/365.25
-                    dtau = (TAU_list[idx+1]-TAU_list[idx])
-                    norm += TTT[kk,ll]*df*dt*dtau
-        tau_scan_data['norm'] = norm #TODO: Implement some check to make sure this is normalized over the same range as the prior range used in the MCMC
+        tau_scan_data['norm'] = tau_scan_norm(tau_scan, TAU_list, F0_list, T0_list,
+                                                               log_f0_min, log_f0_max, t0_min, t0_max,
+                                                               tau_min, tau_max, label="wavelet tau-scan")
+        print("Wavelet tau-scan proposal norm (prior box): ", tau_scan_data['norm'])
+        # #normalization
+        # norm = 0.0
+        # for idx, TTT in enumerate(tau_scan):
+        #     for kk in range(TTT.shape[0]):
+        #         for ll in range(TTT.shape[1]):
+        #             df = np.log10(F0_list[idx][kk+1]/F0_list[idx][kk])
+        #             dt = (T0_list[idx][ll+1]-T0_list[idx][ll])/3600/24/365.25
+        #             dtau = (TAU_list[idx+1]-TAU_list[idx])
+        #             norm += TTT[kk,ll]*df*dt*dtau
+        # tau_scan_data['norm'] = norm #TODO: Implement some check to make sure this is normalized over the same range as the prior range used in the MCMC
 
     #read in glitch_tau_scan data if we will need it
 
@@ -701,16 +705,21 @@ def run_qb(N_slow, T_max, n_chain, chain_params,
         glitch_tau_scan_data['psr_idx_proposal'] = np.ones(len(pulsars))
         for i in range(len(pulsars)):
             glitch_tau_scan = glitch_tau_scan_data['tau_scan'+str(i)]
-
-            norm = 0.0
-            for idx, TTT in enumerate(glitch_tau_scan):
-                for kk in range(TTT.shape[0]):
-                    for ll in range(TTT.shape[1]):
-                        df = np.log10(F0_list[idx][kk+1]/F0_list[idx][kk])
-                        dt = (T0_list[idx][ll+1]-T0_list[idx][ll])/3600/24/365.25
-                        dtau = (TAU_list[idx+1]-TAU_list[idx])
-                        norm += TTT[kk,ll]*df*dt*dtau
-            glitch_tau_scan_data['norm'+str(i)] = norm #TODO: Implement some check to make sure this is normalized over the same range as the prior range used in the MCMC
+            
+            glitch_tau_scan_data['norm'+str(i)] = tau_scan_norm(glitch_tau_scan, TAU_list, F0_list, T0_list,
+                                                                                 log_f0_min, log_f0_max, t0_min, t0_max,
+                                                                                 tau_min, tau_max,
+                                                                                 label="glitch tau-scan, pulsar index {}".format(i),
+                                                                                 warn=(i==0))  #grid is shared by all pulsars: warn once
+            # norm = 0.0
+            # for idx, TTT in enumerate(glitch_tau_scan):
+            #     for kk in range(TTT.shape[0]):
+            #         for ll in range(TTT.shape[1]):
+            #             df = np.log10(F0_list[idx][kk+1]/F0_list[idx][kk])
+            #             dt = (T0_list[idx][ll+1]-T0_list[idx][ll])/3600/24/365.25
+            #             dtau = (TAU_list[idx+1]-TAU_list[idx])
+            #             norm += TTT[kk,ll]*df*dt*dtau
+            # glitch_tau_scan_data['norm'+str(i)] = norm #TODO: Implement some check to make sure this is normalized over the same range as the prior range used in the MCMC
 
             tau_scan_limit = 0.1#0 #--start form 1 to avoid having zeros in the proposal
             #check if we've read in a tau-scan file
@@ -762,7 +771,8 @@ Tau-scan-proposals: {1:.2f}%\nGlitch tau-scan-proposals: {5:.2f}%\nJumps along F
     t_start = time.time()
 
     N_Noise_Params_changed = 0 #tuning param for noise jumps
-
+    if prior_recovery:
+        N_Noise_Params_changed = min(eig_per_psr.shape[1], 10)
     #initially define de_history = None until initialized with samples in main loop
     de_history = None
     #Set thin_de = n_fast_to_slow to ensure de_history gets updated during runtime
@@ -1026,7 +1036,7 @@ Tau-scan-proposals: {1:.2f}%\nGlitch tau-scan-proposals: {5:.2f}%\nJumps along F
                                 N_Noise_Params_changed = 10
                                 print('Greater than 10 noise parameters. Varying {} noise parameters.'.format(N_Noise_Params_changed))
             #Approximation for eigenvectors (scale other eigenvectors by chain temps)
-            if vary_per_psr_rn or vary_white_noise:
+            if (vary_per_psr_rn or vary_white_noise) and not prior_recovery:
                 for j in range(n_chain):
                     T_chain=1/betas[j,i%save_every_n]
                     if per_psr_eigvec.size > 0:
@@ -1376,7 +1386,7 @@ def do_glitch_tau_scan_global_jump(n_chain, max_n_wavelet, max_n_glitch, pta,
         glitch_select = np.random.randint(n_glitch)
         #pick which pulsar to move the glitch to (stay at where we are in 50% of the time) -- might be an issue with detailed balance
         if np.random.uniform()<=0.5:
-            psr_idx = np.random.uniform(low=-0.5, high=len(pta.pulsars)-1 )
+            psr_idx = np.random.uniform(low=-0.5, high=len(pta.pulsars)-0.5)
         else:
             psr_idx = samples[j,i,2+glitch_indx[glitch_select,3]]
         #load in the appropriate tau-scan
@@ -1515,8 +1525,10 @@ def do_glitch_tau_scan_global_jump(n_chain, max_n_wavelet, max_n_glitch, pta,
 
         log10_h_old = samples[j,i,2+glitch_indx[glitch_select,1]]
         hastings_extra_factor = pta.params[glitch_indx[0,1]].get_pdf(log10_h_old) / pta.params[glitch_indx[0,1]].get_pdf(log10_h_new)
-
-        acc_ratio = np.exp(log_acc_ratio)*(tau_scan_old_point/tau_scan_new_point) * (tau_scan_limit/tau_scan_limit_old) * hastings_extra_factor
+        norm_new = glitch_tau_scan_data['norm'+str(int(np.round(psr_idx)))]
+        norm_old = glitch_tau_scan_data['norm'+str(int(np.round(psr_idx_old)))]
+        acc_ratio = np.exp(log_acc_ratio)*(tau_scan_old_point/tau_scan_new_point) * (norm_new/norm_old) * hastings_extra_factor
+        # acc_ratio = np.exp(log_acc_ratio)*(tau_scan_old_point/tau_scan_new_point) * (tau_scan_limit/tau_scan_limit_old) * hastings_extra_factor
 
         if np.random.uniform()<=acc_ratio:
             samples[j,i+1,0] = n_wavelet
@@ -2413,7 +2425,7 @@ def do_wavelet_rj_move(n_chain, max_n_wavelet, min_n_wavelet, max_n_glitch, n_wa
 
             #getting tau_scan at old point
             tau_old = np.copy(samples[j, i, 2+wavelet_indx[remove_index,9]])
-            f0_old = np.copy(samples[j, i, 2+wavelet_indx[remove_index,3]])
+            f0_old = 10**np.copy(samples[j, i, 2+wavelet_indx[remove_index,3]])
             t0_old = np.copy(samples[j, i, 2+wavelet_indx[remove_index,8]])
 
             tau_idx_old = np.digitize(tau_old, np.array(TAU_list)) - 1
@@ -4135,3 +4147,68 @@ def copy_ragged(ragged_list):
         new_list.append(np.copy(ragged_list[i]))
     return new_list
 
+def tau_scan_norm(tau_scan, TAU_list, F0_list, T0_list,
+                                   log_f0_min, log_f0_max, t0_min, t0_max,
+                                   tau_min, tau_max, label="tau-scan", warn=True, strict=True):
+    """
+    Normalization of the tau-scan proposal over the MCMC prior box. Calculates the normalization of the tau-scan
+    proposal over the MCMC prior volume. If the prior volume extends past the tau-scan grid, an error is returned.
+
+    :tau scan: 
+        List of tau scan arrays.
+    :TAU_list:
+        List of tau bin edges.
+    :F0_list:
+        List of f0 bin edges.
+    :T0_list:
+        List of t0 bin edges.
+    :log_f0_min:
+        Minimum Log10(f0) prior value 
+    :Log_f0_max:
+        Maximum Log10(f0) prior value
+    :t0_min:
+        Minimum t0 prior value [years]
+    :t0_max:
+        Maximum t0 prior value [years]
+    """
+    yr = 3600*24*365.25
+    norm = 0.0
+    for idx, TTT in enumerate(tau_scan):
+        dtau = min(TAU_list[idx+1], tau_max) - max(TAU_list[idx], tau_min)
+        if dtau <= 0.0:
+            continue
+        lf = np.log10(np.asarray(F0_list[idx], dtype=float))
+        tt = np.asarray(T0_list[idx], dtype=float)/yr
+        df = np.clip(np.minimum(lf[1:], log_f0_max) - np.maximum(lf[:-1], log_f0_min), 0.0, None)
+        dt = np.clip(np.minimum(tt[1:], t0_max) - np.maximum(tt[:-1], t0_min), 0.0, None)
+        norm += dtau*np.nansum(np.asarray(TTT, dtype=float)*np.outer(df, dt))  # TTT is indexed [f0, t0]
+
+    #Check prior volume against the tau-scan grid volume
+    grid_log_f0_min = max(np.log10(F0_list[k][0]) for k in range(len(tau_scan)))
+    grid_log_f0_max = min(np.log10(F0_list[k][-1]) for k in range(len(tau_scan)))
+    grid_t0_min = max(T0_list[k][0] for k in range(len(tau_scan)))/yr
+    grid_t0_max = min(T0_list[k][-1] for k in range(len(tau_scan)))/yr
+    outside = []
+    
+    if log_f0_min < grid_log_f0_min or log_f0_max > grid_log_f0_max:
+        outside.append("f0 prior [{:.3e}, {:.3e}] Hz vs grid [{:.3e}, {:.3e}] Hz".format(
+            10**log_f0_min, 10**log_f0_max, 10**grid_log_f0_min, 10**grid_log_f0_max))
+    if t0_min < grid_t0_min or t0_max > grid_t0_max:
+        outside.append("t0 prior [{:.4f}, {:.4f}] yr vs grid [{:.4f}, {:.4f}] yr".format(
+            t0_min, t0_max, grid_t0_min, grid_t0_max))
+    if tau_min < TAU_list[0] or tau_max > TAU_list[-1]:
+        outside.append("tau prior [{:.3f}, {:.3f}] yr vs grid [{:.3f}, {:.3f}] yr".format(
+            tau_min, tau_max, TAU_list[0], TAU_list[-1]))
+    if outside:
+        msg = ("{}: the MCMC prior extends beyond the tau-scan grid. Either regenerate the tau scan grid with these prior ranges, \
+               or change the tau scan grid."
+               "\n    ".format(label) + "\n    ".join(outside))
+        if strict:
+            raise ValueError(msg)
+        if warn:
+            print("WARNING " + msg)
+
+    if not norm > 0.0:
+        raise ValueError("{}: tau-scan normalization over the prior box is {} -- the prior "
+                         "box does not overlap any non-zero tau-scan cell.".format(label, norm))
+    return norm
