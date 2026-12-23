@@ -97,6 +97,10 @@ chain_params = ChainParams(
     glitch_log_amp_range=[-10.0, -5.0],
     # Shape parameter bounds
     f0_min=f_min, f0_max=f_max,
+    wavelet_f0_min=None,    # GW burst wavelets 
+    wavelet_f0_max=None,
+    transient_f0_min=None,
+    transient_f0_max=None,  # noise transients   
     tau_min=tau_min, tau_max=tau_max,
     t0_max=t0_max,
     # Misc
