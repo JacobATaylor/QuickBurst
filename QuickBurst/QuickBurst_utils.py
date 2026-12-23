@@ -93,6 +93,14 @@ class ChainParams:
         Lower bound on GW signal wavelet and noise transient wavelet frequency in Hz. [3.5e-9] by default.
     :param f0_max:
         Upper bound on GW signal wavelet and noise transient wavelet frequency in Hz. [1e-7] by default.
+    :param wavelet_f0_min:
+        Lower bound on GW signal wavelet frequency in Hz. [None] by default. If None, will use f0_min.
+    :param wavelet_f0_max:
+        Upper bound on GW signal wavelet frequency in Hz. [None] by default. If None, will use f0_max.
+    :param transient_f0_min:
+        Lower bound on noise transient wavelet frequency in Hz. [None] by default. If None, will use f0_min.
+    :param transient_f0_max:
+        Upper bound on noise transient wavelet frequency in Hz. [None] by default. If None, will use f0_max.
     :param tau_min_in:
         Lower bound on GW signal wavelet and noise transient wavelet width in years. [0.2] by default.
     :param tau_max_in:
@@ -120,12 +128,16 @@ class ChainParams:
                  # Wavelet priors
                  wavelet_amp_prior='uniform',
                  wavelet_log_amp_range=(-18, -11),
+                 gw_psi_constant=False,
+                 gw_psi_value=0.0,
                  # Glitch priors
                  glitch_amp_prior='uniform',
                  glitch_log_amp_range=(-18, -11),
                  # Shape parameter bounds
                  t0_min=0.0, t0_max=10.0,
                  f0_min=3.5e-9, f0_max=1e-7,
+                 wavelet_f0_min=None, wavelet_f0_max=None,
+                 transient_f0_min=None, transient_f0_max=None,
                  tau_min=0.2, tau_max=5.0,
                  # Misc
                  TF_prior_file=None,
@@ -159,6 +171,8 @@ class ChainParams:
         self.prior_recovery = prior_recovery
         self.wavelet_amp_prior = wavelet_amp_prior
         self.wavelet_log_amp_range = list(wavelet_log_amp_range)
+        self.gw_psi_constant=gw_psi_constant,
+        self.gw_psi_value=gw_psi_value,
         self.glitch_amp_prior = glitch_amp_prior
         self.glitch_log_amp_range = list(glitch_log_amp_range)
         self.TF_prior = TF_prior
@@ -181,6 +195,11 @@ class ChainParams:
         #Shape param ranges
         self.f0_max = f0_max
         self.f0_min = f0_min
+        #separate frequency bounds for GW wavelets and noise transients (default: shared f0_min/f0_max)
+        self.wavelet_f0_min = f0_min if wavelet_f0_min is None else wavelet_f0_min
+        self.wavelet_f0_max = f0_max if wavelet_f0_max is None else wavelet_f0_max
+        self.transient_f0_min = f0_min if transient_f0_min is None else transient_f0_min
+        self.transient_f0_max = f0_max if transient_f0_max is None else transient_f0_max
         self.t0_max = t0_max
         self.t0_min = t0_min
         self.tau_max = tau_max
@@ -210,11 +229,15 @@ class ChainParams:
             max_n_wavelet=max_n_wavelet,
             wavelet_amp_prior=wavelet_amp_prior,
             wavelet_log_amp_range=wavelet_log_amp_range,
+            gw_psi_constant=gw_psi_constant,
+            gw_psi_value=gw_psi_value,
             max_n_glitch=max_n_glitch,
             glitch_amp_prior=glitch_amp_prior,
             glitch_log_amp_range=glitch_log_amp_range,
             t0_min=t0_min, t0_max=t0_max,
             f0_min=f0_min, f0_max=f0_max,
+            wavelet_f0_min=self.wavelet_f0_min, wavelet_f0_max=self.wavelet_f0_max,
+            transient_f0_min=self.transient_f0_min, transient_f0_max=self.transient_f0_max,
             tau_min=tau_min, tau_max=tau_max,
             TF_prior=TF_prior,
             use_svd_for_timing_gp=use_svd_for_timing_gp,

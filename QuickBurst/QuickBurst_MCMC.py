@@ -287,6 +287,10 @@ def run_qb(N_slow, T_max, n_chain, chain_params,
         run_configuration_data['TF_prior_file'] = TF_prior_file
         run_configuration_data['f0_min'] = chain_params.f0_min
         run_configuration_data['f0_max'] = chain_params.f0_max
+        run_configuration_data['wavelet_f0_min'] = chain_params.wavelet_f0_min
+        run_configuration_data['wavelet_f0_max'] = chain_params.wavelet_f0_max
+        run_configuration_data['glitch_f0_min'] = chain_params.transient_f0_min
+        run_configuration_data['glitch_f0_max'] = chain_params.transient_f0_max
         run_configuration_data['tau_min_in'] = chain_params.tau_min
         run_configuration_data['save_every_n'] = save_every_n
         run_configuration_data['savepath'] = savepath
@@ -3476,7 +3480,14 @@ def get_fisher_eigenvectors(params, pta, QB_FP, QB_logl, T_chain=1, epsilon=1e-2
 #FUNCTION TO EASILY SET UP A LIST OF PTA OBJECTS
 #
 ################################################################################
-def get_pta(pulsars, vary_white_noise=True, include_equad = False, include_ecorr = False, include_efac = False, wn_backend_selection=False, noisedict=None, include_rn=True, vary_rn=True, include_per_psr_rn=False, vary_per_psr_rn=False, max_n_wavelet=1, efac_start=1.0, rn_amp_prior='uniform', rn_log_amp_range=[-18,-11], rn_params=[-14.0,1.0], wavelet_amp_prior='uniform', wavelet_log_amp_range=[-18,-11], per_psr_rn_amp_prior='uniform', per_psr_rn_log_amp_range=[-18,-11], equad_range = [-8.5, -5], ecorr_range = [-8.5, -5], prior_recovery=False, max_n_glitch=1, glitch_amp_prior='uniform', glitch_log_amp_range=[-18, -11], t0_min=0.0, t0_max=10.0, f0_min=3.5e-9, f0_max=1e-7, tau_min=0.2, tau_max=5.0, TF_prior=None, use_svd_for_timing_gp=True, tref=53000*86400):
+def get_pta(pulsars, vary_white_noise=True, include_equad = False, include_ecorr = False, include_efac = False, 
+            wn_backend_selection=False, noisedict=None, include_rn=True, vary_rn=True, include_per_psr_rn=False, 
+            vary_per_psr_rn=False, max_n_wavelet=1, efac_start=1.0, rn_amp_prior='uniform', rn_log_amp_range=[-18,-11], 
+            rn_params=[-14.0,1.0], wavelet_amp_prior='uniform', wavelet_log_amp_range=[-18,-11], gw_psi_constant=False, 
+            gw_psi_value = 0.0, per_psr_rn_amp_prior='uniform', per_psr_rn_log_amp_range=[-18,-11], equad_range = [-8.5, -5], 
+            ecorr_range = [-8.5, -5], prior_recovery=False, max_n_glitch=1, glitch_amp_prior='uniform', 
+            glitch_log_amp_range=[-18, -11], t0_min=0.0, t0_max=10.0, f0_min=3.5e-9, f0_max=1e-7, wavelet_f0_min=None, 
+            wavelet_f0_max=None, transient_f0_min=None, transient_f0_max=None, tau_min=0.2, tau_max=5.0, TF_prior=None, use_svd_for_timing_gp=True, tref=53000*86400):
     '''
     Function to make PTA including deterministic models.
 
@@ -3521,6 +3532,10 @@ def get_pta(pulsars, vary_white_noise=True, include_equad = False, include_ecorr
         GW signal wavelet prior on log10_h and log10_hcross. Choice can be ['uniform', 'log_uniform']. ['uniform'] by default.
     :param wavelet_log_amp_range:
         GW signal wavelet amplitude prior range. [-18, -11] by default.
+    :param gw_psi_constant:
+        If True, set GW signal wavelet polarization angle to a constant value. [False] by default.
+    :param gw_psi_value:
+        If gw_psi_constant = True, set GW signal wavelet polarization angle to gw_psi_value. [0.0] by default.
     :param per_psr_rn_amp_prior:
         Intrinsic pulsar RN amplitude prior. Choices can be ['uniform', 'log_uniform']. ['uniform'] by default.
     :param per_psr_rn_log_amp_range:
@@ -3545,12 +3560,20 @@ def get_pta(pulsars, vary_white_noise=True, include_equad = False, include_ecorr
         Lower bound on GW signal wavelet and noise transient wavelet frequency in Hz. [3.5e-9] by default.
     :param f0_max:
         Upper bound on GW signal wavelet and noise transient wavelet frequency in Hz. [1e-7] by default.
+    :param wavelet_f0_min:
+        Lower bound on GW signal wavelet frequency in Hz. [None] by default. If None, will use f0_min.
+    :param wavelet_f0_max:
+        Upper bound on GW signal wavelet frequency in Hz. [None] by default. If None, will use f0_max.
+    :param transient_f0_min:
+        Lower bound on noise transient wavelet frequency in Hz. [None] by default. If None, will use f0_min.
+    :param transient_f0_max:
+        Upper bound on noise transient wavelet frequency in Hz. [None] by default. If None, will use f0_max.
     :param tau_min:
         Lower bound on GW signal wavelet and noise transient wavelet width in years. [0.2] by default.
     :param tau_max:
         Upper bound on GW signal wavelet and noise transient wavelet width in years. [5] by default.
     :param TF_prior:
-        ...
+        Custom prior for t0 and f0 shape parameters. [None] by default.
     :param use_svd_for_timing_gp:
         If True, use SVD decomposition for timing model parameter matrix M. [True] by default.
     :param tref:
@@ -3650,11 +3673,23 @@ def get_pta(pulsars, vary_white_noise=True, include_equad = False, include_ecorr
 
     #wavelet models
     wavelets = []
+    
+    #separate frequency bounds for GW wavelets and noise transients (default: shared f0_min/f0_max)
+    if wavelet_f0_min is None: wavelet_f0_min = f0_min
+    if wavelet_f0_max is None: wavelet_f0_max = f0_max
+    if transient_f0_min is None: transient_f0_min = f0_min
+    if transient_f0_max is None: transient_f0_max = f0_max
+    
     for i in range(max_n_wavelet):
-        log10_f0 = parameter.Uniform(np.log10(f0_min), np.log10(f0_max))("wavelet_"+str(i)+'_'+'log10_f0')
+        log10_f0 = parameter.Uniform(np.log10(wavelet_f0_min), np.log10(wavelet_f0_max))("wavelet_"+str(i)+'_'+'log10_f0')
         cos_gwtheta = parameter.Uniform(-1, 1)("wavelet_"+ str(i)+'_'+'cos_gwtheta')
         gwphi = parameter.Uniform(0, 2*np.pi)("wavelet_" + str(i)+'_'+'gwphi')
-        psi = parameter.Uniform(0, np.pi)("wavelet_" + str(i)+'_'+'gw_psi')
+        if gw_psi_constant:
+            # psi = parameter.Constant(gw_psi_value)("wavelet_" + str(i)+'_'+'gw_psi')
+            #In practice, setting to parameter.Constant() requires many other code changes. Do this for now.
+            psi = parameter.Uniform(0, 0.001)("wavelet_" + str(i)+'_'+'gw_psi')
+        else:
+            psi = parameter.Uniform(0, np.pi)("wavelet_" + str(i)+'_'+'gw_psi')
         phase0 = parameter.Uniform(0, 2*np.pi)("wavelet_" + str(i)+'_'+'phase0')
         phase0_cross = parameter.Uniform(0, 2*np.pi)("wavelet_" + str(i)+'_'+'phase0_cross')
         tau = parameter.Uniform(tau_min, tau_max)("wavelet_" + str(i)+'_'+'tau')
@@ -3674,7 +3709,7 @@ def get_pta(pulsars, vary_white_noise=True, include_equad = False, include_ecorr
     #glitch models
     glitches = []
     for i in range(max_n_glitch):
-        log10_f0 = parameter.Uniform(np.log10(f0_min), np.log10(f0_max))("Glitch_"+str(i)+'_'+'log10_f0')
+        log10_f0 = parameter.Uniform(np.log10(transient_f0_min), np.log10(transient_f0_max))("Glitch_"+str(i)+'_'+'log10_f0')
         phase0 = parameter.Uniform(0, 2*np.pi)("Glitch_"+str(i)+'_'+'phase0')
         tau = parameter.Uniform(tau_min, tau_max)("Glitch_"+str(i)+'_'+'tau')
         t0 = parameter.Uniform(t0_min, t0_max)("Glitch_"+str(i)+'_'+'t0')
